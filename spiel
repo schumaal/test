@@ -1,0 +1,115 @@
+import pygame
+import random
+import sys
+
+pygame.init()
+
+# Fenster
+WIDTH, HEIGHT = 800, 600
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("NYC Tunnel Skater")
+
+clock = pygame.time.Clock()
+
+# Farben
+BLACK = (0, 0, 0)
+GRAY = (50, 50, 50)
+WHITE = (255, 255, 255)
+RED = (200, 0, 0)
+
+# Spieler
+player_width = 50
+player_height = 80
+player_x = WIDTH // 2
+player_y = HEIGHT - player_height - 50
+player_speed = 7
+jumping = False
+jump_height = 15
+velocity_y = 0
+
+# Tunnel-Spuren
+lanes = [WIDTH // 2 - 150, WIDTH // 2, WIDTH // 2 + 150]
+
+# Hindernisse
+obstacles = []
+obstacle_width = 60
+obstacle_height = 60
+obstacle_speed = 8
+
+def spawn_obstacle():
+    lane = random.choice(lanes)
+    return pygame.Rect(lane - obstacle_width // 2, -obstacle_height,
+                       obstacle_width, obstacle_height)
+
+# Start-Hindernisse
+for _ in range(3):
+    obstacles.append(spawn_obstacle())
+
+score = 0
+font = pygame.font.SysFont(None, 36)
+
+running = True
+while running:
+    clock.tick(60)
+    screen.fill(GRAY)
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            pygame.quit()
+            sys.exit()
+
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_SPACE and not jumping:
+                jumping = True
+                velocity_y = -jump_height
+
+    keys = pygame.key.get_pressed()
+    if keys[pygame.K_LEFT]:
+        player_x -= player_speed
+    if keys[pygame.K_RIGHT]:
+        player_x += player_speed
+
+    # Grenzen
+    player_x = max(0, min(WIDTH - player_width, player_x))
+
+    # Springen
+    if jumping:
+        player_y += velocity_y
+        velocity_y += 1
+        if player_y >= HEIGHT - player_height - 50:
+            player_y = HEIGHT - player_height - 50
+            jumping = False
+
+    player_rect = pygame.Rect(player_x, player_y, player_width, player_height)
+    pygame.draw.rect(screen, RED, player_rect)
+
+    # Tunnel-Linien
+    for lane in lanes:
+        pygame.draw.line(screen, WHITE, (lane, 0), (lane, HEIGHT), 2)
+
+    # Hindernisse bewegen
+    for obs in obstacles[:]:
+        obs.y += obstacle_speed
+        pygame.draw.rect(screen, BLACK, obs)
+
+        if obs.y > HEIGHT:
+            obstacles.remove(obs)
+            obstacles.append(spawn_obstacle())
+            score += 1
+
+        if player_rect.colliderect(obs):
+            running = False
+
+    # Score
+    score_text = font.render(f"Score: {score}", True, WHITE)
+    screen.blit(score_text, (10, 10))
+
+    pygame.display.update()
+
+# Game Over
+screen.fill(BLACK)
+game_over = font.render("GAME OVER - Tunnel Skater", True, WHITE)
+screen.blit(game_over, (WIDTH // 2 - 150, HEIGHT // 2))
+pygame.display.update()
+pygame.time.wait(3000)
+pygame.quit()
